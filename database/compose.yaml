@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: app-db
+    restart: unless-stopped
+    networks:
+      - demandflow-db-network
+    environment:
+      POSTGRES_DB: ${DB_NAME:-appdb}
+      POSTGRES_USER: ${DB_USER:-app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-app_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d ${DB_NAME:-appdb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  flyway:
+    image: flyway/flyway:11
+    container_name: app-flyway
+    networks:
+      - demandflow-db-network
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://db:5432/${DB_NAME:-appdb}
+      FLYWAY_USER: ${DB_USER:-app}
+      FLYWAY_PASSWORD: ${DB_PASSWORD:-app_password}
+      FLYWAY_SCHEMAS: public
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_CONNECT_RETRIES: 10
+      FLYWAY_BASELINE_ON_MIGRATE: "true"
+      FLYWAY_VALIDATE_MIGRATION_NAMING: "true"
+    volumes:
+      - ./sql:/flyway/sql:ro
+    command: migrate
+
+  adminer:
+    image: adminer:latest
+    container_name: app-adminer
+    restart: unless-stopped
+    networks:
+      - demandflow-db-network
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+      ADMINER_DESIGN: pepa-linha
+    ports:
+      - "8081:8080"
+
+volumes:
+  db_data:
+
+networks:
+  demandflow-db-network:
+    name: demandflow-db-network
