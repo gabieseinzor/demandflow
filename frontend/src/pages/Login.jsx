@@ -1,20 +1,26 @@
 import { useId, useState } from "react";
+import { useNavigate } from "react-router";
 import InputField from "../components/InputField";
-// import { Eye } from "lucide-react";
+import useAuth from "../hooks/useAuth";
 
-// fonction de création du formulaire de connexion
+// formulaire de connexion
 function Login() {
   const title = "Connexion";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const emailInputId = useId();
   const passwordInputId = useId();
 
-  const [error, setError] = useState("");
+  const { login } = useAuth();
+  const navigate = useNavigate();
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+
+    // champs vides : on n'appelle même pas le serveur
     if (email.trim() === "" || password.trim() === "") {
       setError(
         "Merci de renseigner une adresse mail et un mot de passe pour vous connecter",
@@ -23,12 +29,20 @@ function Login() {
     }
 
     setError("");
-    console.log(`Connexion de : ${email}`);
+    setIsLoading(true);
+
+    try {
+      await login(email, password);
+      navigate("/my-requests");
+    } catch (err) {
+      // erreur 401 : message de client.js
+      setError(err.message);
+      setIsLoading(false);
+    }
   }
 
   return (
-    // formulaire de connexion à l'application
-    <form onSubmit={handleSubmit} className="">
+    <form onSubmit={handleSubmit} noValidate>
       <h1 className="text-2xl font-bold mb-8 text-black">{title}</h1>
       <label htmlFor={emailInputId} className="mb-2 block text-sm">
         E-mail
@@ -58,12 +72,13 @@ function Login() {
 
       <button
         type="submit"
-        className="w-full bg-primary-700 text-white rounded p-2"
+        disabled={isLoading}
+        className="w-full bg-primary-700 text-white rounded p-2 disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Se connecter
+        {isLoading ? "Connexion en cours…" : "Se connecter"}
       </button>
     </form>
-  ); 
+  );
 }
 
 export default Login;
