@@ -43,3 +43,15 @@ export const roleLabels = {
   VALIDATOR: "Validateur",
   ADMIN: "Administrateur",
 };
+
+// action de l'historique -> texte affiché (suivi d'une demande rejetée ou annulée)
+export const historyLabels = {
+  CREATED: "Demande créée",
+  MODIFIED: "Demande modifiée",
+  ENDORSED: "Demande visée",
+  VALIDATED: "Demande validée",
+  PROCESSED: "Demande traitée",
+  DELIVERED: "Demande livrée",
+  REJECTED: "Demande rejetée",
+  CANCELLED: "Demande annulée",
+};

@@ -8,34 +8,38 @@
  * (appels fetch avec le token en Bearer) ; les composants resteront identiques.
  *
  * Fonctionnement actuel :
- *  - les utilisateurs et les demandes de départ viennent de src/data/
+ *  - les utilisateurs, demandes et historiques de départ viennent de src/data/
  *  - chaque appel attend 400 ms pour simuler un serveur (états de chargement)
- *  - les demandes créées sont mémorisées dans le navigateur (localStorage)
+ *  - les demandes et historiques modifiés sont mémorisés dans le navigateur (localStorage)
  *  - le token est conservé dans sessionStorage (effacé à la fermeture de l'onglet)
  *
  * Fonctions exportées :
  *  - login(email, password)  → { token, user }
  *  - getRequests()           → demandes de l'utilisateur connecté
  *  - createRequest(data)     → demande créée (statut SUBMITTED)
+ *  - getRequest(id)          → détail d'une demande avec son historique
+ *  - cancelRequest(id)       → annule une demande SUBMITTED
+ *  - confirmDelivery(id)     → confirme la réception d'une demande PROCESSED
  *  - setToken(token) / getToken()
  *
- * Erreurs : ApiError avec le code 400 (données invalides)
- * ou 401 (non connecté ou identifiants incorrects).
+ * Erreurs : ApiError avec le code 400 (données invalides), 401 (non connecté),
+ * 404 (demande introuvable) ou 409 (action impossible dans le statut actuel).
  */
 
 import { users } from "../data/users";
 import { requests as seedRequests } from "../data/requests";
+import { requestHistory as seedHistory } from "../data/requestHistory";
 
-// nom de la case où les demandes sont mémorisées dans le navigateur
+// noms des cases où les données sont mémorisées dans le navigateur
 const STORAGE_KEY = "demandflow-fake-requests";
+const HISTORY_KEY = "demandflow-fake-history";
 
 // délai d'attente : simule le temps de réponse d'un vrai serveur
-// renvoie une promesse qui se termine après "ms" millisecondes
 function delay(ms = 400) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// erreur personnalisée avec le code correspondant : 400 (données invalides) ou 401 (non connecté)
+// erreur personnalisée avec le code correspondant (400, 401, 404, 409)
 export class ApiError extends Error {
   constructor(status, message) {
     super(message);
@@ -43,8 +47,8 @@ export class ApiError extends Error {
   }
 }
 
-// token = le badge de connexion
-// il est gardé dans sessionStorage : il reste après un rechargement de page mais disparaît à la fermeture de l'onglet
+// token = le badge de connexion, gardé dans sessionStorage
+// il reste après un rechargement de page mais disparaît à la fermeture de l'onglet
 let token = sessionStorage.getItem("token");
 
 // enregistre le token à la connexion, ou l'efface à la déconnexion (newToken = null)
@@ -77,9 +81,50 @@ function loadRequests() {
 }
 
 // enregistre la liste des demandes dans le navigateur (transformée en texte JSON)
-// ainsi les demandes créées restent après un rechargement de page
 function saveRequests(list) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+
+// même principe pour l'historique des demandes
+function loadHistory() {
+  try {
+    const saved = localStorage.getItem(HISTORY_KEY);
+    if (saved) {
+      return JSON.parse(saved);
+    }
+    return seedHistory;
+  } catch {
+    return seedHistory;
+  }
+}
+
+function saveHistory(list) {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+}
+
+// prochain identifiant = le plus grand identifiant de la liste + 1
+function getNextId(list) {
+  let maxId = 0;
+  for (const item of list) {
+    if (item.id > maxId) {
+      maxId = item.id;
+    }
+  }
+  return maxId + 1;
+}
+
+// ajoute une ligne à l'historique d'une demande
+function addHistoryEntry(requestId, action, user, date) {
+  const history = loadHistory();
+  const entry = {
+    id: getNextId(history),
+    requestId: requestId,
+    action: action,
+    actorName: user.firstName + " " + user.lastName,
+    createdAt: date,
+  };
+  // la nouvelle ligne est ajoutée à la fin (les "..." recopient les lignes existantes)
+  saveHistory([...history, entry]);
 }
 
 // retrouve la personne correspondant au token (le badge)
@@ -90,6 +135,65 @@ function requireUser() {
     throw new ApiError(401, "Session expirée. Merci de vous reconnecter.");
   }
   return user;
+}
+
+// retrouve une demande de l'utilisateur connecté
+// une demande inexistante ou appartenant à quelqu'un d'autre donne la même erreur 404
+// (on ne révèle pas qu'elle existe)
+function findOwnRequest(list, id, user) {
+  const request = list.find((r) => r.id === Number(id));
+  if (!request || request.requesterId !== user.id) {
+    throw new ApiError(404, "Demande introuvable.");
+  }
+  return request;
+}
+
+// assemble le détail d'une demande : la demande + demandeur, service et historique
+function buildDetail(request, user) {
+  // historique de cette demande, du plus ancien au plus récent
+  const history = loadHistory().filter((h) => h.requestId === request.id);
+  history.sort((a, b) => {
+    if (a.createdAt < b.createdAt) return -1;
+    if (a.createdAt > b.createdAt) return 1;
+    return 0;
+  });
+
+  // les "..." recopient les champs de la demande
+  return {
+    ...request,
+    requesterName: user.firstName + " " + user.lastName,
+    departmentName: user.departmentName,
+    history: history,
+  };
+}
+
+// change le statut d'une demande de l'utilisateur connecté
+// seulement si elle est dans le statut de départ attendu (règle métier)
+// le nom de l'action de l'historique est le même que le nouveau statut
+function changeStatus(id, fromStatus, toStatus, errorMessage) {
+  const user = requireUser();
+  const list = loadRequests();
+  const request = findOwnRequest(list, id, user);
+
+  // transition interdite : erreur 409 (conflit avec l'état actuel)
+  if (request.status !== fromStatus) {
+    throw new ApiError(409, errorMessage);
+  }
+
+  const now = new Date().toISOString();
+  const updatedRequest = { ...request, status: toStatus, updatedAt: now };
+
+  // on remplace la demande modifiée dans la liste, sans toucher aux autres
+  const newList = list.map((r) => {
+    if (r.id === request.id) {
+      return updatedRequest;
+    }
+    return r;
+  });
+  saveRequests(newList);
+  addHistoryEntry(request.id, toStatus, user, now);
+
+  return buildDetail(updatedRequest, user);
 }
 
 // connexion d'un utilisateur
@@ -120,10 +224,8 @@ export async function getRequests() {
   await delay();
   const user = requireUser();
 
-  const allRequests = loadRequests();
-
   // on garde seulement les demandes de cet utilisateur
-  const myRequests = allRequests.filter((r) => r.requesterId === user.id);
+  const myRequests = loadRequests().filter((r) => r.requesterId === user.id);
 
   // tri par date de création : la plus récente en premier
   myRequests.sort((a, b) => {
@@ -154,15 +256,7 @@ export async function createRequest({ title, quantity, justification }) {
   }
 
   const list = loadRequests();
-
-  // nouvel identifiant = le plus grand identifiant existant + 1
-  let maxId = 0;
-  for (const r of list) {
-    if (r.id > maxId) {
-      maxId = r.id;
-    }
-  }
-  const id = maxId + 1;
+  const id = getNextId(list);
 
   // référence au format DM-AAAA-NNNN, par exemple DM-2026-0018
   // padStart(4, "0") complète avec des zéros devant pour avoir 4 chiffres
@@ -188,5 +282,38 @@ export async function createRequest({ title, quantity, justification }) {
 
   // la nouvelle demande est placée en premier, puis toute la liste existante
   saveRequests([created, ...list]);
+
+  // première ligne de l'historique : la demande vient d'être créée
+  addHistoryEntry(id, "CREATED", user, now);
   return created;
+}
+
+// détail d'une demande de l'utilisateur connecté, avec son historique
+export async function getRequest(id) {
+  await delay();
+  const user = requireUser();
+  const request = findOwnRequest(loadRequests(), id, user);
+  return buildDetail(request, user);
+}
+
+// annulation par l'employé : seulement tant que la demande est "Soumise"
+export async function cancelRequest(id) {
+  await delay();
+  return changeStatus(
+    id,
+    "SUBMITTED",
+    "CANCELLED",
+    "Cette demande ne peut plus être annulée.",
+  );
+}
+
+// confirmation de réception par l'employé : seulement si la demande est "Traitée"
+export async function confirmDelivery(id) {
+  await delay();
+  return changeStatus(
+    id,
+    "PROCESSED",
+    "DELIVERED",
+    "La réception de cette demande ne peut pas être confirmée.",
+  );
 }

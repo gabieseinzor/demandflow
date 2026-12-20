@@ -6,6 +6,8 @@ import LoadingState from "../components/ui/LoadingState";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorMessage from "../components/ui/ErrorMessage";
 import { inProgressStatuses, finishedStatuses } from "../labels";
+import { Eye } from "lucide-react";
+import { formatDate } from "../utils/dates";
 
 // liste des demandes de l'utilisateur connecté
 function MyRequests() {
@@ -76,6 +78,9 @@ function MyRequests() {
               <th scope="col" className="px-4 py-3 font-semibold">
                 Date
               </th>
+              <th scope="col" className="px-4 py-3 font-semibold">
+                Action
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -87,8 +92,17 @@ function MyRequests() {
                 <td className="px-4 py-3">
                   <StatusBadge status={request.status} />
                 </td>
+                <td className="px-4 py-3">{formatDate(request.createdAt)}</td>
                 <td className="px-4 py-3">
-                  {new Date(request.createdAt).toLocaleDateString("fr-FR")}
+                  <Link
+                    to={"/my-requests/" + request.id}
+                    aria-label={
+                      "Voir le détail de la demande " + request.reference
+                    }
+                    className="inline-block text-primary-700 hover:text-primary-900"
+                  >
+                    <Eye size={22} aria-hidden="true" />
+                  </Link>
                 </td>
               </tr>
             ))}
