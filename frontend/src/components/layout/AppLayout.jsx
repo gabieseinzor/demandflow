@@ -8,7 +8,7 @@ function AppLayout() {
       <Sidebar />
       <div className="flex flex-col flex-1">
         <Header />
-        <main className=" bg-green-200 p-4 flex-1 min-h-0 overflow-y-auto">
+        <main className="bg-gris-clair p-10 flex-1 min-h-0 overflow-y-auto">
           <Outlet />
         </main>
       </div>
