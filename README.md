@@ -1,88 +1,65 @@
 # DemandFlow
 
-Application web interne de gestion des demandes d'approvisionnement d'une PME (cas d'étude du projet).
-
-Projet fil rouge du titre **Concepteur Développeur d'Applications (CDA)**, ADRAR Toulouse, 2026-2027.
-
-> **État du projet : en cours de développement** (conception terminée à 90 %, back-end en démarrage). Voir [État d'avancement](#état-davancement).
+Application web interne de gestion des demandes d'approvisionnement pour une PME. Projet fil rouge du titre **Concepteur Développeur d'Applications (CDA)**, ADRAR Toulouse, 2026-2027.
 
 ## Le problème
 
-Dans la PME étudiée, les demandes de matériel et de fournitures circulent par mail et par fichiers Excel : demandes perdues, manque de visibilité pour l'employé, aucune trace des validations.
+Dans beaucoup de petites entreprises, les demandes de matériel et de fournitures passent par des e-mails et des tableurs. Résultat : des demandes perdues, aucune visibilité pour l'employé et aucune trace des validations.
 
 ## La solution
 
-DemandFlow centralise les demandes dans un circuit de validation clair et tracé, de l'expression du besoin jusqu'à la livraison.
+DemandFlow rassemble ces demandes dans un circuit de validation suivi de bout en bout : l'employé crée sa demande, son chef de service la vise, le validateur la valide puis la traite, et l'employé confirme la réception.
 
-## Le circuit d'une demande
+### Les rôles
 
-```
-Soumise → Visée → Validée → Traitée → Livrée
-   │         │
-   ├─ Annulée (par l'employé, tant que la demande est Soumise)
-   └─ Rejetée (par le chef ou le validateur, motif obligatoire)
-```
+| Rôle | Ce qu'il fait |
+|---|---|
+| Employé | Crée ses demandes, suit leur avancement, annule une demande tant qu'elle est « Soumise », confirme la réception |
+| Chef de service | Vise ou rejette (avec motif) les demandes de son service |
+| Validateur | Valide les demandes visées, les traite (commentaire obligatoire) ou les rejette (motif obligatoire) |
+| Administrateur | Crée les comptes et les services, attribue les rôles, désactive un compte (sans jamais le supprimer) |
 
-| Statut  | Code        | Qui agit                                          |
-| ------- | ----------- | ------------------------------------------------- |
-| Soumise | `SUBMITTED` | L'employé crée la demande                         |
-| Visée   | `ENDORSED`  | Le chef de service la vise                        |
-| Validée | `VALIDATED` | Le validateur la valide                           |
-| Traitée | `PROCESSED` | Le validateur la traite (commentaire obligatoire) |
-| Livrée  | `DELIVERED` | L'employé confirme la réception                   |
-| Rejetée | `REJECTED`  | Chef de service ou validateur, avec motif         |
-| Annulée | `CANCELLED` | L'employé, depuis « Soumise »                     |
+### Le circuit d'une demande
 
-Livrée, Rejetée et Annulée sont les états finaux. L'achat éventuel se fait en dehors de l'application ; le validateur en garde la trace dans son commentaire.
+`Soumise` → `Visée` → `Validée` → `Traitée` → `Livrée`
 
-## Rôles
+Une demande peut aussi être `Rejetée` (par le chef de service ou le validateur, avec un motif) ou `Annulée` (par l'employé, tant qu'elle est « Soumise »). `Livrée`, `Rejetée` et `Annulée` sont des états finaux.
 
-| Rôle            | Ce qu'il fait                                                      |
-| --------------- | ------------------------------------------------------------------ |
-| Employé         | Crée, suit, modifie ou annule ses demandes, confirme la réception  |
-| Chef de service | Consulte, modifie, vise ou rejette les demandes de son service     |
-| Validateur      | Valide, traite ou rejette les demandes visées de tous les services |
-| Administrateur  | Crée et gère les comptes et les services                           |
+## Aperçu
 
-Les comptes sont créés par l'administrateur, sans inscription libre.
+### Liste « Mes demandes »
+
+![Liste Mes demandes](docs/images/ecran-mes-demandes.png)
+
+### Connexion
+
+![Page de connexion](docs/images/ecran-connexion.png)
+
+### Circuit d'une demande
+
+![Circuit d'une demande](docs/images/circuit-demande.png)
+
+## État d'avancement
+
+| Partie | État |
+|---|---|
+| Front, parcours employé (Connexion, Nouvelle demande, Mes demandes, Détail) | Réalisé, sur données simulées |
+| Tests et audit du front | Réalisés (voir plus bas) |
+| Base de données PostgreSQL et migrations Flyway | Réalisées |
+| Back-end Spring Boot (JWT, API) | En cours |
+| Rôles chef de service, validateur, administrateur | À venir |
 
 ## Stack technique
 
-| Couche          | Technologie                                                              |
-| --------------- | ------------------------------------------------------------------------ |
-| Front-end       | React, Vite, Tailwind CSS (migration progressive vers TypeScript prévue) |
-| Back-end        | Java, Spring Boot (API REST, Spring Security, JWT)                       |
-| Base de données | PostgreSQL (Docker), migrations Flyway                                   |
-| Outils          | Git/GitHub, Docker, Adminer, Figma, StarUML                              |
+- **Front** : React, Vite, Tailwind CSS, daisyUI
+- **Back** : Java 21, Spring Boot, Spring Security, JWT, BCrypt
+- **Base de données** : PostgreSQL 17 (Docker), migrations Flyway
+- **Tests et qualité** : Vitest, Testing Library, ESLint, Lighthouse, `npm audit`
+- **Outils** : Git et GitHub, Figma, StarUML, IntelliJ, VS Code
 
-## Architecture
+## Lancer le front
 
-Architecture client-serveur en couches : le navigateur appelle une API REST (JSON), le back-end applique la chaîne **Sécurité → Controller → Service → Repository/Entity**, puis lit et écrit dans PostgreSQL. Les règles métier (workflow, droits) vivent uniquement dans la couche Service.
-
-Le schéma et la justification détaillée de chaque choix seront publiés prochainement dans `docs/architecture.md`.
-
-## Documentation
-
-| Document                             | Contenu                                   |
-| ------------------------------------ | ----------------------------------------- |
-| [User stories](docs/user-stories.md) | 27 stories classées par priorité (MoSCoW) |
-
-Le dictionnaire de données, le cahier des charges et les maquettes seront ajoutés au fur et à mesure de leur publication.
-
-## Structure du dépôt
-
-```
-docs/       documentation du projet
-database/   scripts et données de la base
-backend/    API et logique métier (Spring Boot)
-frontend/   interface utilisateur (React)
-```
-
-Un seul dépôt (monorepo) : front et back évoluent ensemble.
-
-## Lancer le projet
-
-### Front-end
+Le front fonctionne seul : l'API est simulée dans `frontend/src/api/client.js`, aucun back-end n'est nécessaire.
 
 ```bash
 cd frontend
@@ -90,31 +67,40 @@ npm install
 npm run dev
 ```
 
-### Back-end et base de données
+L'application est disponible sur http://localhost:5173.
 
-Le back-end est en cours de développement : la procédure de lancement sera documentée quand le premier parcours (connexion et création de demande) sera fonctionnel.
+Comptes de test (le mot de passe est libre, mais non vide) :
 
-Prérequis prévus : Java 21, Docker, Node.js.
+- `gabrielle@demandflow.test` : service Informatique, 7 demandes
+- `benjamin@demandflow.test` : service Comptabilité, 1 demande
 
-Les secrets (mot de passe de la base, clé JWT) ne sont jamais versionnés : ils se définissent dans des variables d'environnement.
+Les écrans sont conçus pour un poste de travail (1024 px et plus) et une tablette (768 px et plus). La version mobile n'est pas prévue.
 
-## État d'avancement
+## Tests et qualité du front
 
-- [x] Cadrage, user stories, document d'architecture
-- [x] Dictionnaire de données (5 entités)
-- [x] Environnement front (Vite, React, Tailwind) et page de connexion
-- [x] Projet Spring Boot, PostgreSQL et Flyway initialisés
-- [ ] Parcours « l'employé fait une demande et la suit » (connexion, création, liste, détail et historique)
-- [ ] Circuit de validation (visa, validation, traitement, livraison)
-- [ ] Administration des comptes et des services
-- [ ] Recette et tests
+```bash
+npm test          # 27 tests Vitest
+npm run lint      # ESLint
+npm run build     # build de production
+npm audit         # vulnérabilités des dépendances
+```
 
-## Conventions
+Résultats de l'audit du 21/12/2026 : 27 tests réussis, lint et build sans erreur, 0 vulnérabilité après correction (8 avant), accessibilité Lighthouse de 100/100 sur la connexion et sur « Mes demandes » après correction. Le détail est dans `docs/audit-front.md` et le plan de test dans `docs/plan-de-test-front.md`.
 
-- Branche `main` stable, une branche courte par fonctionnalité (`feat/...`).
-- Commits au format Conventional Commits (type en anglais, description en français), par exemple `feat(front): afficher la liste des demandes`.
-- Code en anglais, interface en français.
+## Structure du dépôt
+
+```
+demandflow/
+├── backend/     API Spring Boot
+├── database/    Scripts et documentation de la base de données
+├── docs/        Documentation, plan de test, audit, captures
+└── frontend/    Application React
+```
+
+## Sécurité
+
+Aucun secret n'est versionné. Les informations sensibles du back-end (accès à la base, secret JWT) passent par des variables d'environnement (`DB_USER`, `DB_PASSWORD`, `JWT_SECRET`).
 
 ## Auteure
 
-Gabrielle Kibouka Seinzor, [LinkedIn](https://www.linkedin.com/in/gabie-seinzor/).
+Gabrielle Kibouka Seinzor, étudiante CDA à l'ADRAR Toulouse.
