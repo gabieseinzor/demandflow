@@ -16,13 +16,13 @@
   /* Statuts : couleur forte + fond clair */
   --color-succes: #2e7d32;
   --color-succes-bg: #e8f5e9;
-  --color-erreur: #d32f2f;
+  --color-erreur: #b71c1c;
   --color-erreur-bg: #fdecea;
-  --color-attention: #b86f00;
+  --color-attention: #8a5300;
   --color-attention-bg: #fff3e0;
-  --color-info: #0a71cf;
-  --color-info-bg: #e3f2fd;
-  --color-neutre: #757575;
+  --color-information: #0a5ca8;
+  --color-information-bg: #e3f2fd;
+  --color-neutre: #616161;
   --color-neutre-bg: #f5f5f5;
 
   /* Polices */

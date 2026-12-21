@@ -4,7 +4,7 @@ import Login from "./Login";
 
 function LoginPage() {
   return (
-    <div className="flex flex-row w-screen h-screen">
+    <main className="flex flex-row w-screen h-screen">
       <section className=" flex flex-col w-1/2 bg-gris-clair px-24 py-17 gap-4">
         <img
           src={logo}
@@ -24,7 +24,7 @@ function LoginPage() {
       <section className="flex flex-col w-1/2 bg-white px-24 py-17 gap-4">
         <Login />
       </section>
-    </div>
+    </main>
   );
 }
 
